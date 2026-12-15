@@ -1,0 +1,59 @@
+name: Build Unsigned IPA (zh-Hans)
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-26
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Inspect and select latest Xcode
+        run: |
+          ls -la /Applications/Xcode*.app || true
+          LATEST_XCODE=$(ls -d /Applications/Xcode*.app | sort -V | tail -n 1)
+          echo "Selecting $LATEST_XCODE"
+          sudo xcode-select -s "$LATEST_XCODE/Contents/Developer"
+          xcodebuild -version
+          xcodebuild -showsdks
+
+      - name: Build unsigned Release app
+        run: |
+          xcodebuild \
+            -project ObjectScanner.xcodeproj \
+            -scheme ObjectScanner \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination "generic/platform=iOS" \
+            -derivedDataPath build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM="" \
+            PROVISIONING_PROFILE_SPECIFIER="" \
+            build
+
+      - name: Package IPA
+        run: |
+          APP_PATH="build/DerivedData/Build/Products/Release-iphoneos/ObjectScanner.app"
+          test -d "$APP_PATH"
+          ls -la "$APP_PATH"
+          echo "=== Localization bundles ==="
+          ls -d "$APP_PATH"/*.lproj || true
+          rm -rf Payload ObjectScanner-zh-Hans.ipa
+          mkdir -p Payload
+          cp -R "$APP_PATH" Payload/
+          rm -rf Payload/ObjectScanner.app/_CodeSignature
+          zip -qry ObjectScanner-zh-Hans.ipa Payload
+          ls -lh ObjectScanner-zh-Hans.ipa
+
+      - name: Upload IPA Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ObjectScanner-zh-Hans-ipa
+          path: ObjectScanner-zh-Hans.ipa
+          retention-days: 30
