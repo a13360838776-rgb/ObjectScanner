@@ -1,0 +1,41 @@
+workflows:
+  build-unsigned-ipa-zh:
+    name: Build ObjectScanner (zh-Hans) Unsigned IPA
+    max_build_duration: 30
+    instance_type: mac_mini_m2
+    environment:
+      xcode: latest
+    scripts:
+      - name: Check Xcode and SDKs
+        script: |
+          xcodebuild -version
+          xcodebuild -showsdks
+      - name: Build unsigned Release app for iOS device
+        script: |
+          xcodebuild \
+            -project ObjectScanner.xcodeproj \
+            -scheme ObjectScanner \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination "generic/platform=iOS" \
+            -derivedDataPath build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM="" \
+            PROVISIONING_PROFILE_SPECIFIER="" \
+            build
+      - name: Package unsigned IPA
+        script: |
+          APP_PATH="build/DerivedData/Build/Products/Release-iphoneos/ObjectScanner.app"
+          test -d "$APP_PATH"
+          echo "=== Included localizations ==="
+          ls -d "$APP_PATH"/*.lproj || true
+          rm -rf Payload ObjectScanner-zh-Hans.ipa
+          mkdir -p Payload
+          cp -R "$APP_PATH" Payload/
+          rm -rf Payload/ObjectScanner.app/_CodeSignature
+          zip -qry ObjectScanner-zh-Hans.ipa Payload
+          ls -lh ObjectScanner-zh-Hans.ipa
+    artifacts:
+      - ObjectScanner-zh-Hans.ipa
